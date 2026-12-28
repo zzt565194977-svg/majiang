@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天津麻将 · 推倒胡 训练器</title>
+<style>
+:root{
+  --gold:#f5c451;
+  --bg-panel:rgba(7,38,31,.93);
+  --border-em:rgba(16,185,129,.28);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;
+  font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  background:radial-gradient(circle at 45% 20%,#12483a 0,#07231d 65%,#041511 100%);
+  color:#ecfdf5;
+  min-height:100vh;
+}
+.hidden{display:none!important}
+
+/* ===== 顶部导航栏 ===== */
+header{
+  position:sticky;top:0;z-index:30;
+  background:rgba(5,29,23,.95);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid rgba(16,185,129,.25);
+  padding:6px 14px;
+  display:flex;flex-wrap:wrap;gap:6px 10px;
+  align-items:center;justify-content:space-between;
+}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.logo{
+  width:28px;height:28px;border-radius:7px;
+  background:linear-gradient(135deg,#fcd34d,#d97706);
+  color:#052e22;font-weight:900;font-size:15px;
+  display:flex;align-items:center;justify-content:center;
+}
+.brand b{display:block;color:#fde68a;font-size:13px;line-height:1.15}
+.brand small{color:#6ee7b7;font-size:10px;opacity:.85}
+.tabs{display:flex;background:#022c22;border:1px solid rgba(16,185,129,.25);border-radius:10px;padding:2px}
+.tab{border:0;background:transparent;color:#a7f3d0;padding:4px 10px;border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap}
+.tab.on{background:#fbbf24;color:#052e22;font-weight:700}
+select,.chip{
+  background:#022c22;border:1px solid rgba(16,185,129,.3);
+  color:#d1fae5;border-radius:8px;padding:4px 8px;font-size:12px;
+}
+.chip b{color:#fcd34d}
+label.chip{cursor:pointer;display:flex;gap:4px;align-items:center}
+button.btn{
+  border:1px solid rgba(52,211,153,.3);background:#065f46;color:#fde68a;
+  border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;
+  transition:filter .15s,transform .1s;
+}
+button.btn:hover{filter:brightness(1.15)}
+button.btn:active{transform:scale(.97)}
+button.gold{background:linear-gradient(90deg,#fbbf24,#f59e0b);color:#052e22;border:0}
+button.red{background:#9f1239;color:#fff;border:0}
+button.sm{padding:4px 9px;font-size:11px}
+
+/* ===== 全屏宽敞双栏布局（右侧解析栏紧凑 80% 缩放感） ===== */
+main{
+  width:100%;
+  max-width:1920px;
+  margin:0 auto;
+  padding:10px 12px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.workspace{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:12px;
+  align-items:start;
+}
+.left-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.right-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+
+@media(min-width:1024px){
+  .workspace{
+    grid-template-columns:minmax(0,1fr) 316px;
+  }
+  .right-col{
+    position:sticky;
+    top:52px;
+    max-height:calc(100vh - 60px);
+    overflow:hidden;
+  }
+  #anaSec{
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+    height:calc(100vh - 60px);
+    overflow:hidden;
+    font-size:12px;
+  }
+  #anaSec .panel{padding:8px 10px;border-radius:11px}
+  #anaSec .ana-detail{flex-shrink:0}
+  #anaSec .ana-cands{
+    flex:1;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+  }
+  #cands{
+    flex:1;
+    min-height:0;
+    overflow-y:auto;
+    padding-right:3px;
+  }
+}
+
+/* 自定义细滚动条 */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:rgba(2,44,34,.35);border-radius:99px}
+::-webkit-scrollbar-thumb{background:rgba(16,185,129,.42);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(251,191,36,.55)}
+
+/* ===== 面板与放大牌桌 ===== */
+.panel{background:var(--bg-panel);border:1px solid var(--border-em);border-radius:14px;padding:12px}
+.felt{
+  background:radial-gradient(circle,rgba(34,138,108,.3),rgba(6,36,29,.92) 78%);
+  border:6px solid #4a2d1b;
+  border-radius:20px;
+  padding:14px 16px;
+  box-shadow:inset 0 0 54px rgba(0,0,0,.55),0 16px 40px rgba(0,0,0,.48);
+}
+.seats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.seat{
+  background:rgba(5,30,24,.76);
+  border:1px solid rgba(16,185,129,.24);
+  border-radius:14px;
+  padding:10px 12px;
+  min-height:112px;
+}
+.seat.turn{border-color:#fbbf24;box-shadow:0 0 0 1px #fbbf24,0 0 18px rgba(251,191,36,.18)}
+.seat h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{padding:1px 6px;border-radius:99px;font-size:10px;background:rgba(251,191,36,.2);color:#fcd34d}
+.score{font-family:monospace;color:#6ee7b7;font-size:13px}.score.neg{color:#fda4af}
+.tiles{display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end}
+.back{width:13px;height:20px;border-radius:3px;background:linear-gradient(180deg,#1f8a6b,#105843);border:1px solid #2ab38a;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.meldg{display:flex;gap:2px;margin-right:6px;padding-right:6px;border-right:1px solid rgba(255,255,255,.15)}
+
+/* ===== 立体原版麻将牌样式 ===== */
+.tile{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#fffef9 0%,#f8f3e6 78%,#e7dfcb 100%);
+  border:1px solid #d5cab0;
+  border-bottom:4px solid #b5a686;
+  border-radius:7px;
+  box-shadow:0 4px 10px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.9);
+  user-select:none;line-height:1;
+  transition:transform .14s,box-shadow .14s;
+  flex-shrink:0;overflow:visible;
+}
+.tile svg{width:100%;height:100%;display:block;border-radius:5px}
+.tile.click{cursor:pointer}.tile.click:hover{transform:translateY(-7px)}
+.tile.sel{transform:translateY(-13px);border-color:#f5c451;box-shadow:0 0 0 2px rgba(245,196,81,.7),0 14px 22px rgba(0,0,0,.5)}
+.tile.facedown{background:linear-gradient(180deg,#1f8a6b,#105843);border-color:#2ab38a}
+.tile.facedown svg{opacity:0}
+
+/* 桌面端放大手牌，清晰舒适 */
+.t-md{width:56px;height:78px;border-radius:8px;border-bottom-width:5px}
+.t-sm{width:38px;height:52px;border-radius:6px;border-bottom-width:3px}
+.t-xs{width:28px;height:39px;border-radius:5px;border-bottom-width:2px;box-shadow:0 2px 5px rgba(0,0,0,.32)}
+@media(max-width:768px){
+  .t-md{width:40px;height:56px;border-radius:6px;border-bottom-width:3px}
+  .t-sm{width:30px;height:42px}
+  .t-xs{width:23px;height:32px}
+}
+
+.tile.wild{background:linear-gradient(180deg,#fff9db,#f5dc78 82%,#e0c050);border-color:#d49715}
+.tile.wild::before{
+  content:'混';position:absolute;top:-6px;left:-5px;z-index:3;
+  width:17px;height:17px;border-radius:99px;background:#d97706;color:#fff;
+  font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 4px rgba(0,0,0,.4);
+}
+.tile.best::after,.tile.bad::after{
+  position:absolute;top:-8px;right:-6px;z-index:3;
+  width:20px;height:20px;border-radius:99px;color:#fff;
+  font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 5px rgba(0,0,0,.4);
+}
+.tile.best::after{content:'荐';background:#059669}
+.tile.bad::after{content:'退';background:#b91c1c}
+.t-xs.wild::before{width:13px;height:13px;font-size:8px;top:-4px;left:-3px}
+
+/* ===== 手牌与下方严格对齐的牌组标注 ===== */
+.hand-groups{
+  display:flex;
+  justify-content:center;
+  align-items:flex-end;
+  gap:8px;
+  padding:16px 0 8px;
+  flex-wrap:wrap;
+  min-height:112px;
+}
+.tgroup{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:6px;
+}
+.tgroup-tiles{
+  display:flex;
+  align-items:flex-end;
+  gap:3px;
+}
+.tgroup-bar{
+  width:100%;
+  text-align:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 4px;
+  border-top:2.5px solid;
+  border-radius:0 0 6px 6px;
+  background:rgba(2,44,34,.82);
+  white-space:nowrap;
+  letter-spacing:.5px;
+}
+.drawn-wrap{
+  margin-left:14px;
+  padding-left:10px;
+  border-left:1px dashed rgba(251,191,36,.35);
+}
+
+/* ===== 右侧紧凑 80% 解析面板 ===== */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center}
+.metrics div{background:#022c22;border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:4px 2px}
+.metrics small{display:block;font-size:9px;color:#6ee7b7;opacity:.82}
+.metrics b{font-size:13px;color:#fcd34d}
+.cand{
+  width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;
+  padding:4px 7px;margin-bottom:3px;border-radius:7px;
+  border:1px solid rgba(16,185,129,.18);background:#022c22;color:#d1fae5;
+  cursor:pointer;font-size:11px;text-align:left;transition:background .12s,border-color .12s;
+}
+.cand:hover{background:rgba(16,185,129,.14)}
+.cand.on{background:rgba(251,191,36,.18);border-color:#fbbf24}
+.useful{
+  display:flex;flex-wrap:wrap;gap:4px;min-height:32px;max-height:92px;overflow-y:auto;
+  padding:4px;background:rgba(2,44,34,.72);border-radius:8px;border:1px solid rgba(16,185,129,.2);
+}
+.u{display:flex;align-items:center;gap:2px;background:rgba(6,78,59,.62);border-radius:6px;padding:1px 4px;font-size:10px;color:#fde68a}
+h3{margin:0 0 5px;font-size:12px;color:#fde68a}
+p.note{margin:0;font-size:11px;color:#a7f3d0;opacity:.88;line-height:1.45}
+.verdict{display:inline-block;padding:1px 6px;border-radius:99px;font-size:10px;font-weight:700}
+.v-ok{background:rgba(16,185,129,.25);color:#a7f3d0}
+.v-bad{background:rgba(244,63,94,.25);color:#fecdd3}
+.v-mid{background:rgba(245,158,11,.25);color:#fde68a}
+#toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:60;
+  background:#022c22;border:1px solid #fbbf24;color:#fde68a;
+  padding:7px 16px;border-radius:11px;font-size:12px;opacity:0;
+  transition:opacity .2s;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45);
+}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px}
+.modal .box{max-width:600px;width:100%;max-height:90vh;overflow:auto;background:#07261f;border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px}
+.actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.status{font-size:14px;color:#fcd34d;font-weight:700}
+.rev{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.rev>div{background:#022c22;border:1px solid rgba(16,185,129,.25);border-radius:12px;padding:10px}
+.pal{display:flex;flex-wrap:wrap;gap:4px}
+.wildbox{display:flex;align-items:center;gap:5px;font-size:12px;background:rgba(2,44,34,.85);padding:3px 9px;border-radius:9px;border:1px solid rgba(251,191,36,.35)}
+.fan-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fan-tag{background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.45);color:#fde68a;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}
+@media(max-width:1023px){
+  #cands{max-height:260px;overflow-y:auto}
+}
+@media(max-width:700px){
+  .rev,.seats{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="row">
+  <div class="row"><div class="logo">津</div><div class="brand"><b>天津麻将 · 推倒胡</b><small>原版SVG · 对齐解析 · 清一色/七小对/对对胡/一条龙/捉3·5万</small></div></div>
+  <nav class="tabs" id="tabs">
+   <button class="tab on" data-v="play">对局</button>
+   <button class="tab" data-v="drill">练习闯关</button>
+   <button class="tab" data-v="editor">手牌录入</button>
+   <button class="tab" data-v="review">错题复盘 <span id="revBadge" class="badge">0</span></button>
+  </nav>
+ </div>
+ <div class="row">
+  <label class="chip"><input type="checkbox" id="optWild" checked>混儿</label>
+  <label class="chip"><input type="checkbox" id="optRon">允许点炮胡</label>
+  <select id="optAi"><option value="low">AI：初级</option><option value="mid" selected>AI：中级</option><option value="high">AI：高级</option></select>
+  <label class="chip"><input type="checkbox" id="optHint" checked>提示</label>
+  <span class="chip">牌墙 <b id="wallCnt">0</b></span>
+  <span class="chip">第 <b id="roundNo">1</b> 局</span>
+  <button class="btn gold sm" id="newBtn">新开一局</button>
+  <select id="optVoice" title="语音报牌模式">
+   <option value="sc">语音：川话报牌</option>
+   <option value="zh">语音：普通话报牌</option>
+   <option value="off">仅音效</option>
+  </select>
+  <button class="btn sm" id="soundBtn">🔊</button>
+  <button class="btn sm" id="helpBtn">?</button>
+ </div>
+</header>
+
+<main>
+ <!-- 错题复盘模式 -->
+ <section id="reviewPanel" class="panel hidden">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+   <div><h3>错题复盘</h3><p class="note">对局或闯关中明显劣于推荐的出牌会自动收录。</p></div>
+   <button class="btn red sm" id="revClear">清空</button>
+  </div>
+  <div class="rev" id="revList"></div>
+ </section>
+
+ <!-- 全屏宽敞双栏工作区 -->
+ <div class="workspace" id="workspace">
+  <div class="left-col">
+   <!-- 练习闯关横幅 -->
+   <section id="drillBanner" class="panel hidden row" style="justify-content:space-between">
+    <div><span class="badge" id="drillTag"></span> <b id="drillTitle" style="color:#fde68a;font-size:14px"></b><p class="note" id="drillDesc" style="margin-top:2px"></p></div>
+    <div class="row"><span class="chip">得分 <b id="drillScore">0</b></span><button class="btn sm" id="prevDrill">上一关</button><button class="btn gold sm" id="nextDrill">下一关</button></div>
+   </section>
+
+   <!-- 手牌录入面板 -->
+   <section id="editorPanel" class="panel hidden">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+     <div><h3>手牌录入（共 14 / 11 / 8 / 5 张，含刚摸入的 1 张）</h3><p class="note">点下方牌库添加，点上方已选牌移除。11/8/5 张表示已碰/杠 1/2/3 组。</p></div>
+     <div class="row"><span class="note">混儿：</span><select id="edWild"></select>
+      <button class="btn sm" id="edRandom">随机 14 张</button><button class="btn sm" id="edClear">清空</button><button class="btn gold sm" id="edApply">应用并分析</button></div>
+    </div>
+    <div class="tiles" id="edSel" style="min-height:56px;padding:8px;background:#022c22;border-radius:10px;margin-bottom:8px"></div>
+    <div class="pal" id="edPal"></div>
+   </section>
+
+   <!-- 放大四家牌桌 -->
+   <section id="tableSec" class="felt">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+     <span class="status" id="status"></span>
+     <div class="row"><span class="wildbox" id="wildBox"></span><span class="chip" id="lastInfo"></span></div>
+    </div>
+    <div class="seats" id="seats"></div>
+   </section>
+
+   <!-- 放大我的手牌 + 正下方严格对齐的牌组解析 -->
+   <section id="handSec" class="felt">
+    <div class="row" style="justify-content:space-between;margin-bottom:4px">
+     <div class="row"><span class="badge" style="background:#fbbf24;color:#052e22;font-weight:800;font-size:12px">你</span><span class="chip" id="shPill">-</span><span class="chip" id="meldPill"></span><span id="myMelds" class="tiles"></span></div>
+     <div class="actions" id="actions"></div>
+    </div>
+    <div class="hand-groups" id="myHand"></div>
+    <p class="note" style="margin-top:6px;text-align:center">快捷键：←/→ 切换 · Enter 打出 · H 定位最佳 · 双击牌直接打出</p>
+   </section>
+  </div>
+
+  <!-- 最右侧紧凑 80% 缩放感解析面板 -->
+  <div class="right-col">
+   <section id="anaSec">
+    <div class="panel ana-detail">
+     <div class="row" style="justify-content:space-between;border-bottom:1px solid rgba(16,185,129,.2);padding-bottom:6px;margin-bottom:6px;flex-wrap:nowrap;gap:6px">
+      <div class="row" style="flex-wrap:nowrap;min-width:0;gap:6px">
+       <div id="inspTile" style="flex-shrink:0"></div>
+       <div style="min-width:0">
+        <div class="row" style="gap:4px"><b id="inspName" style="color:#fde68a;font-size:13px"></b><span class="verdict" id="inspVerdict"></span></div>
+        <p class="note" id="inspReason" style="margin-top:2px;font-size:10px"></p>
+       </div>
+      </div>
+     </div>
+     <div class="chip" style="margin-bottom:5px;padding:3px 6px;font-size:10px;display:flex;justify-content:space-between;align-items:center">
+      <span>最佳打法：</span><b id="bestSum">-</b>
+     </div>
+     <div class="metrics">
+      <div><small>进听</small><b id="mSh">-</b></div>
+      <div><small>牌种</small><b id="mTy">-</b></div>
+      <div><small>进张</small><b id="mCn">-</b></div>
+      <div><small>差距</small><b id="mDl">-</b></div>
+     </div>
+     <p class="note" style="margin:6px 0 3px;font-size:10px">有效进张（已扣桌面可见牌）：</p>
+     <div class="useful" id="useful"></div>
+    </div>
+    <div class="panel ana-cands">
+     <h3>舍牌方案对比</h3>
+     <div id="cands"></div>
+    </div>
+   </section>
+  </div>
+ </div>
+</main>
+
+<div id="toast"></div>
+<div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
+
+<script>
+const SUIT_N=['万','条','筒'],HON=['东','南','西','北','中','发','白'],CN=['一','二','三','四','五','六','七','八','九'],N=34;
+const suitOf=id=>id<9?0:id<18?1:id<27?2:3;
+const isDragon=id=>id>=31&&id<=33;
+const tl=id=>id<27?CN[id%9]+SUIT_N[suitOf(id)]:HON[id-27];
+const ts=id=>id<27?(id%9+1)+SUIT_N[suitOf(id)]:HON[id-27];
+function nextTile(id){if(id<27)return suitOf(id)*9+((id%9)+1)%9;if(id<31)return 27+(id-27+1)%4;return 31+(id-31+1)%3;}
+const $=id=>document.getElementById(id);
+const NAMES=['你','刘有','玉婷','科宇'];
+
+/* ===== 原版麻将 SVG 图案绘制引擎 ===== */
+function drawMahjongTile(id){
+  // 万子 (0-8)
+  if(id<9){
+    const ch=CN[id];
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+      <text x="30" y="37" text-anchor="middle" font-family="'STKaiti','KaiTi','Noto Serif SC',serif" font-size="34" font-weight="900" fill="#172030">${ch}</text>
+      <text x="30" y="72" text-anchor="middle" font-family="'STKaiti','KaiTi','Noto Serif SC',serif" font-size="32" font-weight="900" fill="#c91d22">萬</text>
+    </svg>`;
+  }
+  // 条子 (9-17)
+  if(id<18){
+    const r=id-9+1;
+    if(r===1){
+      // 经典绿红幺鸡 SVG
+      return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 68 L28 57 M42 68 L32 57" stroke="#c91d22" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="30" cy="48" rx="13" ry="15" fill="#0d7a4f"/>
+        <path d="M19 42 C26 36, 36 38, 41 49 C34 56, 22 55, 19 42 Z" fill="#16a36b"/>
+        <path d="M16 61 L23 51 L29 62 L35 51 L43 61 L30 57 Z" fill="#075938"/>
+        <circle cx="30" cy="27" r="9.5" fill="#0d7a4f"/>
+        <path d="M23 19 Q28 11 33 17 Q37 12 39 19 Z" fill="#c91d22"/>
+        <path d="M38 25 L49 27 L38 30 Z" fill="#d97706"/>
+        <circle cx="33" cy="25" r="2.2" fill="#fff"/>
+        <circle cx="33.5" cy="25" r="1.1" fill="#111"/>
+        <path d="M21 48 Q28 45 34 51" stroke="#c91d22" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M23 54 Q29 52 34 56" stroke="#fde68a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    }
+    const bamboo=(x,y,h,col)=>{
+      const g=col==='r'?'#c91d22':col==='b'?'#0e5c8a':'#0c7c4e';
+      const hi=col==='r'?'#f87171':col==='b'?'#38bdf8':'#34d399';
+      return `<g>
+        <rect x="${x-3.5}" y="${y}" width="7" height="${h}" rx="3.5" fill="${g}"/>
+        <rect x="${x-4.2}" y="${y+h/2-1.6}" width="8.4" height="3.2" rx="1.5" fill="#fef3c7" stroke="${g}" stroke-width="0.9"/>
+        <line x1="${x-1.2}" y1="${y+2.5}" x2="${x-1.2}" y2="${y+h-2.5}" stroke="${hi}" stroke-width="1.2" stroke-linecap="round"/>
+      </g>`;
+    };
+    let s='';
+    if(r===2){s=bamboo(30,11,27,'g')+bamboo(30,45,27,'g');}
+    else if(r===3){s=bamboo(30,11,25,'g')+bamboo(19,44,27,'g')+bamboo(41,44,27,'g');}
+    else if(r===4){s=bamboo(19,12,26,'g')+bamboo(41,12,26,'g')+bamboo(19,45,26,'g')+bamboo(41,45,26,'g');}
+    else if(r===5){s=bamboo(16,12,25,'g')+bamboo(44,12,25,'g')+bamboo(30,29,25,'r')+bamboo(16,46,25,'g')+bamboo(44,46,25,'g');}
+    else if(r===6){s=bamboo(16,12,26,'g')+bamboo(30,12,26,'g')+bamboo(44,12,26,'g')+bamboo(16,45,26,'g')+bamboo(30,45,26,'g')+bamboo(44,45,26,'g');}
+    else if(r===7){s=bamboo(30,7,21,'r')+bamboo(16,32,21,'g')+bamboo(30,32,21,'g')+bamboo(44,32,21,'g')+bamboo(16,56,21,'g')+bamboo(30,56,21,'g')+bamboo(44,56,21,'g');}
+    else if(r===8){
+      s=`<g transform="rotate(24 20 22)">${bamboo(20,10,24,'g')}</g>
+         <g transform="rotate(-24 40 22)">${bamboo(40,10,24,'g')}</g>
+         <g transform="rotate(-24 20 60)">${bamboo(20,48,24,'g')}</g>
+         <g transform="rotate(24 40 60)">${bamboo(40,48,24,'g')}</g>
+         ${bamboo(14,30,22,'g')}${bamboo(46,30,22,'g')}${bamboo(30,14,22,'b')}${bamboo(30,46,22,'b')}`;
+    }
+    else if(r===9){s=bamboo(15,10,20,'g')+bamboo(30,10,20,'r')+bamboo(45,10,20,'g')+bamboo(15,33,20,'g')+bamboo(30,33,20,'r')+bamboo(45,33,20,'g')+bamboo(15,56,20,'g')+bamboo(30,56,20,'r')+bamboo(45,56,20,'g');}
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+  }
+  // 筒子 (18-26)
+  if(id<27){
+    const r=id-18+1;
+    const dot=(x,y,rad,col)=>{
+      const c=col==='r'?'#c91d22':col==='b'?'#0b5394':'#0b7a4f';
+      return `<g>
+        <circle cx="${x}" cy="${y}" r="${rad}" fill="${c}"/>
+        <circle cx="${x}" cy="${y}" r="${rad*0.72}" fill="none" stroke="#fffef7" stroke-width="${rad*0.16}"/>
+        <circle cx="${x}" cy="${y}" r="${rad*0.36}" fill="${c}" stroke="#fffef7" stroke-width="${rad*0.12}"/>
+        <circle cx="${x}" cy="${y}" r="${rad*0.13}" fill="#fffef7"/>
+      </g>`;
+    };
+    let s='';
+    if(r===1){
+      // 经典大圆花饼 1 筒
+      let petals='';
+      for(let i=0;i<8;i++){
+        const a=i*45*Math.PI/180;
+        const px=30+14*Math.cos(a),py=42+14*Math.sin(a);
+        petals+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.2" fill="#0b7a4f" stroke="#fffef7" stroke-width="1"/>`;
+      }
+      s=`<circle cx="30" cy="42" r="24" fill="#0b7a4f"/>
+         <circle cx="30" cy="42" r="20.5" fill="#fffef7"/>
+         <circle cx="30" cy="42" r="18.5" fill="#c91d22"/>
+         ${petals}
+         <circle cx="30" cy="42" r="9.5" fill="#0b5394" stroke="#fffef7" stroke-width="1.8"/>
+         <circle cx="30" cy="42" r="4.2" fill="#c91d22" stroke="#fffef7" stroke-width="1.3"/>`;
+    }else if(r===2){s=dot(30,24,11.5,'g')+dot(30,60,11.5,'b');}
+    else if(r===3){s=dot(17,19,9.5,'b')+dot(30,42,9.5,'r')+dot(43,65,9.5,'g');}
+    else if(r===4){s=dot(18,24,10,'b')+dot(42,24,10,'g')+dot(18,60,10,'g')+dot(42,60,10,'b');}
+    else if(r===5){s=dot(16,20,8.8,'b')+dot(44,20,8.8,'g')+dot(30,42,9.2,'r')+dot(16,64,8.8,'g')+dot(44,64,8.8,'b');}
+    else if(r===6){s=dot(19,19,8.4,'g')+dot(41,19,8.4,'g')+dot(19,43,8.4,'r')+dot(41,43,8.4,'r')+dot(19,65,8.4,'r')+dot(41,65,8.4,'r');}
+    else if(r===7){s=dot(15,15,6.8,'g')+dot(30,20,6.8,'g')+dot(45,25,6.8,'g')+dot(19,45,7.6,'r')+dot(41,45,7.6,'r')+dot(19,66,7.6,'r')+dot(41,66,7.6,'r');}
+    else if(r===8){s=dot(19,14,7,'b')+dot(41,14,7,'b')+dot(19,32,7,'b')+dot(41,32,7,'b')+dot(19,50,7,'b')+dot(41,50,7,'b')+dot(19,68,7,'b')+dot(41,68,7,'b');}
+    else if(r===9){s=dot(14,18,7.4,'b')+dot(30,18,7.4,'b')+dot(46,18,7.4,'b')+dot(14,42,7.4,'r')+dot(30,42,7.4,'r')+dot(46,42,7.4,'r')+dot(14,66,7.4,'g')+dot(30,66,7.4,'g')+dot(46,66,7.4,'g');}
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+  }
+  // 字牌：东南西北 (27-30)
+  if(id<31){
+    const ch=HON[id-27];
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+      <text x="30" y="57" text-anchor="middle" font-family="'STKaiti','KaiTi','Noto Serif SC',serif" font-size="44" font-weight="900" fill="#132136">${ch}</text>
+    </svg>`;
+  }
+  // 红中 (31)
+  if(id===31){
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+      <text x="30" y="58" text-anchor="middle" font-family="'STKaiti','KaiTi','Noto Serif SC',serif" font-size="46" font-weight="900" fill="#c91d22">中</text>
+    </svg>`;
+  }
+  // 绿發 (32)
+  if(id===32){
+    return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+      <text x="30" y="58" text-anchor="middle" font-family="'STKaiti','KaiTi','Noto Serif SC',serif" font-size="45" font-weight="900" fill="#0b7a4f">發</text>
+    </svg>`;
+  }
+  // 蓝框白板 (33)
+  return `<svg viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg">
+    <rect x="9" y="10" width="42" height="64" rx="5" fill="none" stroke="#1e5fa8" stroke-width="3.6"/>
+    <rect x="14" y="15" width="32" height="54" rx="3" fill="none" stroke="#1e5fa8" stroke-width="1.3" stroke-dasharray="4,2"/>
+  </svg>`;
+}
+
+/* ===== 向听 / 胡牌引擎（支持：4面子+1将、七小对、中发白成牌与搭子、混儿百搭） ===== */
+const shCache=new Map();
+function shantenRaw(c,m){
+  const key=c.join('')+'|'+m;
+  if(shCache.has(key))return shCache.get(key);
+  let best=8-2*m;
+  function dfs(i,melds,taatsu,head){
+    while(i<N&&c[i]===0)i++;
+    if(i>=N){
+      const mm=m+melds;
+      const s=8-2*mm-Math.min(taatsu,Math.max(0,4-mm))-(head?1:0);
+      if(s<best)best=s;
+      return;
+    }
+    const num=i<27,r=i%9;
+    // 刻子
+    if(c[i]>=3){c[i]-=3;dfs(i,melds+1,taatsu,head);c[i]+=3;}
+    // 数牌顺子
+    if(num&&r<=6&&c[i+1]&&c[i+2]){c[i]--;c[i+1]--;c[i+2]--;dfs(i,melds+1,taatsu,head);c[i]++;c[i+1]++;c[i+2]++;}
+    // 中发白成牌
+    if(i===31&&c[31]&&c[32]&&c[33]){c[31]--;c[32]--;c[33]--;dfs(i,melds+1,taatsu,head);c[31]++;c[32]++;c[33]++;}
+    // 对子
+    if(c[i]>=2){c[i]-=2;if(!head)dfs(i,melds,taatsu,true);dfs(i,melds,taatsu+1,head);c[i]+=2;}
+    // 两面/边张/嵌张搭
+    if(num&&r<=7&&c[i+1]){c[i]--;c[i+1]--;dfs(i,melds,taatsu+1,head);c[i]++;c[i+1]++;}
+    if(num&&r<=6&&c[i+2]){c[i]--;c[i+2]--;dfs(i,melds,taatsu+1,head);c[i]++;c[i+2]++;}
+    // 中发白任意两张搭子
+    if(i===31&&c[31]&&c[32]){c[31]--;c[32]--;dfs(i,melds,taatsu+1,head);c[31]++;c[32]++;}
+    if(i===31&&c[31]&&c[33]){c[31]--;c[33]--;dfs(i,melds,taatsu+1,head);c[31]++;c[33]++;}
+    if(i===32&&c[32]&&c[33]){c[32]--;c[33]--;dfs(i,melds,taatsu+1,head);c[32]++;c[33]++;}
+    // 单张跳过
+    c[i]--;dfs(i,melds,taatsu,head);c[i]++;
+  }
+  dfs(0,0,0,false);
+  shCache.set(key,best);
+  return best;
+}
+
+function splitWild(tiles,wild){
+  const c=new Array(N).fill(0);let w=0;
+  for(const t of tiles){if(t===wild)w++;else c[t]++;}
+  return{c,w};
+}
+
+// 七小对向听（仅 0 副露时有效，混儿可补对）
+function shantenSevenPairs(tiles,m,wild){
+  if(m>0)return 99;
+  const{c,w}=splitWild(tiles,wild);
+  let pairs=0;
+  for(let i=0;i<N;i++)pairs+=Math.floor(c[i]/2);
+  return Math.max(-1,6-pairs-w);
+}
+
+function shantenOf(tiles,m,wild){
+  const{c,w}=splitWild(tiles,wild);
+  const std=Math.max(-1,shantenRaw(c,m)-w);
+  const chi=shantenSevenPairs(tiles,m,wild);
+  return Math.min(std,chi);
+}
+
+function isSevenPairsWin(tiles,m,wild){
+  if(m>0||tiles.length!==14)return false;
+  const{c,w}=splitWild(tiles,wild);
+  let singles=0;
+  for(let i=0;i<N;i++)if(c[i]%2===1)singles++;
+  return singles<=w&&(w-singles)%2===0;
+}
+
+function canWinCounts(c,w,m){
+  const need=4-m;
+  function f(i,sets,head,used){
+    if(used>w)return false;
+    while(i<N&&c[i]===0)i++;
+    if(i>=N)return used+(need-sets)*3+(head?0:2)<=w;
+    const num=i<27,r=i%9;
+    if(sets<need){
+      for(let k=Math.min(c[i],3);k>=1;k--){
+        c[i]-=k;
+        const ok=f(i,sets+1,head,used+3-k);
+        c[i]+=k;
+        if(ok)return true;
+      }
+      if(num&&r<=6){
+        let miss=0;const a=c[i+1]>0,b=c[i+2]>0;if(!a)miss++;if(!b)miss++;
+        c[i]--;if(a)c[i+1]--;if(b)c[i+2]--;
+        const ok=f(i,sets+1,head,used+miss);
+        c[i]++;if(a)c[i+1]++;if(b)c[i+2]++;
+        if(ok)return true;
+      }
+      if(isDragon(i)){
+        const others=[31,32,33].filter(d=>d!==i);
+        const hasA=c[others[0]]>0,hasB=c[others[1]]>0;
+        const miss=(hasA?0:1)+(hasB?0:1);
+        c[i]--;if(hasA)c[others[0]]--;if(hasB)c[others[1]]--;
+        const ok=f(i,sets+1,head,used+miss);
+        c[i]++;if(hasA)c[others[0]]++;if(hasB)c[others[1]]++;
+        if(ok)return true;
+      }
+    }
+    if(!head){
+      for(let k=Math.min(c[i],2);k>=1;k--){
+        c[i]-=k;
+        const ok=f(i,sets,true,used+2-k);
+        c[i]+=k;
+        if(ok)return true;
+      }
+    }
+    return false;
+  }
+  return f(0,0,false,0);
+}
+function isWinTiles(tiles,m,wild){
+  if(isSevenPairsWin(tiles,m,wild))return true;
+  const{c,w}=splitWild(tiles,wild);
+  return canWinCounts(c,w,m);
+}
+
+/* ===== 细化番型检测 ===== */
+function isKanzhangWin(tiles,m,wild,winTile){
+  if(!isDragon(winTile))return false;
+  if(4-m<1)return false;
+  const{c,w}=splitWild(tiles,wild);
+  if(winTile!==wild){if(c[winTile]<=0)return false;c[winTile]--;}else{if(w<=0)return false;}
+  const others=[31,32,33].filter(d=>d!==winTile);
+  const hasA=c[others[0]]>0,hasB=c[others[1]]>0;
+  const miss=(hasA?0:1)+(hasB?0:1);
+  if(miss>w)return false;
+  if(hasA)c[others[0]]--;if(hasB)c[others[1]]--;
+  return canWinCounts(c,w-miss,m+1);
+}
+
+// 清一色：全部手牌+副露仅同一花色（万/条/筒），不含字牌，混儿不破坏清一色
+function isQingYiSe(fullHand,melds,wild){
+  let suit=-1;
+  const check=t=>{
+    if(t===wild)return true;
+    const s=suitOf(t);
+    if(s===3)return false;
+    if(suit===-1)suit=s;
+    return s===suit;
+  };
+  for(const t of fullHand)if(!check(t))return false;
+  for(const m of melds)if(!check(m.t))return false;
+  return suit!==-1;
+}
+
+// 对对胡（碰碰胡）：全部面子均为刻子/杠/碰（支持混儿补刻子）
+function isDuiDuiHu(fullHand,melds,wild){
+  const{c,w}=splitWild(fullHand,wild);
+  const need=4-melds.length;
+  function f(i,sets,head,used){
+    if(used>w)return false;
+    while(i<N&&c[i]===0)i++;
+    if(i>=N)return used+(need-sets)*3+(head?0:2)<=w;
+    if(sets<need){
+      for(let k=Math.min(c[i],3);k>=1;k--){
+        c[i]-=k;
+        const ok=f(i,sets+1,head,used+3-k);
+        c[i]+=k;
+        if(ok)return true;
+      }
+    }
+    if(!head){
+      for(let k=Math.min(c[i],2);k>=1;k--){
+        c[i]-=k;
+        const ok=f(i,sets,true,used+2-k);
+        c[i]+=k;
+        if(ok)return true;
+      }
+    }
+    return false;
+  }
+  return f(0,0,false,0);
+}
+
+// 一条龙：同一花色凑齐 1-3、4-6、7-9 三副顺子（混儿可替），剩余牌仍可胡牌
+function isYiTiaoLong(fullHand,m,wild){
+  if(m>1)return false;
+  for(let s=0;s<3;s++){
+    const{c,w}=splitWild(fullHand,wild);
+    let miss=0;
+    const base=s*9;
+    for(let r=0;r<9;r++){
+      if(c[base+r]>0)c[base+r]--;
+      else miss++;
+    }
+    if(miss<=w&&canWinCounts(c,w-miss,m+3))return true;
+  }
+  return false;
+}
+
+/* ===== 结合桌面可见牌的牌效评估 ===== */
+function evaluateDiscard(ctx,d){
+  const rest=ctx.hand.slice();rest.splice(rest.indexOf(d),1);
+  const s0=shantenOf(rest,ctx.melds,ctx.wild);
+  const own=new Array(N).fill(0);rest.forEach(t=>own[t]++);
+  const useful=[];let total=0;
+  for(let cand=0;cand<N;cand++){
+    const left=4-(ctx.visible[cand]||0)-own[cand];
+    if(left<=0)continue;
+    if(shantenOf(rest.concat(cand),ctx.melds,ctx.wild)<s0){
+      useful.push({id:cand,left});
+      total+=left;
+    }
+  }
+  return{id:d,shanten:s0,types:useful.length,total,useful};
+}
+function analyze(ctx){
+  const evals=[...new Set(ctx.hand)].map(d=>evaluateDiscard(ctx,d));
+  evals.sort((a,b)=>a.shanten-b.shanten||b.total-a.total||b.types-a.types||((a.id===ctx.wild)-(b.id===ctx.wild))||a.id-b.id);
+  return{evals,best:evals[0]};
+}
+
+/* ===== 手牌分组拆解（每组包含 tiles[] + tag + col，用于正下方宽度严格对齐） ===== */
+function groupHand(tiles,wild){
+  const sorted=tiles.slice().sort((a,b)=>a-b);
+  const used=sorted.map(()=>false);
+  const groups=[];
+  const find=(id,from)=>sorted.findIndex((t,i)=>!used[i]&&t===id&&i>=from);
+
+  // 1. 成牌：刻子、顺子、中发白
+  sorted.forEach((id,i)=>{
+    if(used[i]||id===wild)return;
+    const idx=[i];
+    for(let j=i+1;j<sorted.length&&idx.length<3;j++)if(!used[j]&&sorted[j]===id)idx.push(j);
+    if(idx.length===3){
+      idx.forEach(k=>used[k]=true);
+      groups.push({tiles:idx.map(k=>sorted[k]),tag:'刻子',col:'#34d399',sort:sorted[i]});
+    }else if(id<27&&id%9<=6){
+      const a=find(id+1,0),b=find(id+2,0);
+      if(a>=0&&b>=0&&sorted[a]!==wild&&sorted[b]!==wild){
+        used[i]=used[a]=used[b]=true;
+        groups.push({tiles:[sorted[i],sorted[a],sorted[b]],tag:'顺子',col:'#34d399',sort:sorted[i]});
+      }
+    }else if(id===31){
+      const a=find(32,0),b=find(33,0);
+      if(a>=0&&b>=0&&sorted[a]!==wild&&sorted[b]!==wild){
+        used[i]=used[a]=used[b]=true;
+        groups.push({tiles:[sorted[i],sorted[a],sorted[b]],tag:'中发白',col:'#34d399',sort:31});
+      }
+    }
+  });
+
+  // 2. 对子与搭子（含中发白搭）
+  sorted.forEach((id,i)=>{
+    if(used[i]||id===wild)return;
+    const p=sorted.findIndex((t,j)=>!used[j]&&j>i&&t===id);
+    if(p>=0){
+      used[i]=used[p]=true;
+      groups.push({tiles:[sorted[i],sorted[p]],tag:'对子',col:'#fbbf24',sort:sorted[i]});
+      return;
+    }
+    if(id<27){
+      const a=sorted.findIndex((t,j)=>!used[j]&&j>i&&t===id+1&&t!==wild);
+      if(a>=0){
+        used[i]=used[a]=true;
+        const edge=id%9===0||id%9===7;
+        groups.push({tiles:[sorted[i],sorted[a]],tag:edge?'边张搭':'两面搭',col:edge?'#fb923c':'#38bdf8',sort:sorted[i]});
+        return;
+      }
+      const g=sorted.findIndex((t,j)=>!used[j]&&j>i&&t===id+2&&t!==wild);
+      if(g>=0){
+        used[i]=used[g]=true;
+        groups.push({tiles:[sorted[i],sorted[g]],tag:'嵌张搭',col:'#a78bfa',sort:sorted[i]});
+        return;
+      }
+    }
+    if(id===31||id===32){
+      const partner=sorted.findIndex((t,j)=>!used[j]&&j>i&&isDragon(t)&&t!==id&&t!==wild);
+      if(partner>=0){
+        used[i]=used[partner]=true;
+        groups.push({tiles:[sorted[i],sorted[partner]],tag:'中发白搭',col:'#a78bfa',sort:sorted[i]});
+        return;
+      }
+    }
+  });
+
+  // 3. 孤张与混儿
+  sorted.forEach((id,i)=>{
+    if(used[i])return;
+    used[i]=true;
+    if(id===wild)groups.push({tiles:[id],tag:'混儿',col:'#f59e0b',sort:100});
+    else groups.push({tiles:[id],tag:id>=27?'字·孤张':'孤张',col:'#94a3b8',sort:id});
+  });
+
+  return groups;
+}
+
+/* ===== 全局状态与桌面可见牌计算 ===== */
+const O={
+  wild:true,
+  ron:false,
+  ai:'mid',
+  hint:true,
+  voice:localStorage.getItem('tj_voice')||'sc',
+  sound:JSON.parse(localStorage.getItem('tj_sound')??'true')
+};
+let view='play',G=null,study=null,sel=-1,timers=[];
+let reviews=JSON.parse(localStorage.getItem('tj_reviews_v1')||'[]');
+let drillIdx=0,drillScore=0,edHand=[],edWild=-1;
+const DRILLS=[
+ {t:'字牌孤张与搭子',d:'手里同时有孤立字牌和成型搭子，想想谁的进张更少。',hand:[1,2,3,5,6,11,13,19,20,24,24,27,32,8],wild:22},
+ {t:'混儿要不要打',d:'手里持有混儿时，看看系统怎么评价它。',hand:[0,1,2,10,11,12,16,17,19,21,22,29,30,13],wild:30},
+ {t:'嵌张与孤张取舍',d:'比较保留嵌张搭还是孤张后的进听与进张。',hand:[1,2,3,5,7,12,13,14,20,22,24,25,27,29],wild:4},
+ {t:'听牌阶段选听口',d:'接近听牌时，进张枚数决定胜负。',hand:[0,1,2,3,4,5,11,12,13,20,21,27,28,30],wild:8}
+];
+
+function visibleFor(p){
+  const v=new Array(N).fill(0);
+  if(!G)return v;
+  G.rivers.forEach(r=>r.forEach(t=>v[t]++));
+  G.melds.forEach((ms,q)=>ms.forEach(m=>{
+    if(m.type==='angang'&&q!==p)return;
+    v[m.t]+=m.type==='peng'?3:4;
+  }));
+  if(G.indicator>=0)v[G.indicator]++;
+  return v;
+}
+function ctxFor(p){return{hand:G.hands[p],melds:G.melds[p].length,wild:G.wild,visible:visibleFor(p)};}
+function curCtx(){
+  if(view==='play'){
+    if(G&&!G.over&&G.turn===0&&G.phase==='discard'&&G.hands[0].length%3===2)return ctxFor(0);
+    return null;
+  }
+  return study;
+}
+
+/* ===== Web Audio API 拟真骨牌/木桌音效 + 四川话语音报牌系统 ===== */
+const SFX=(()=>{
+  let ctx,noiseBuf=null,pinkBuf=null,zhVoice=null;
+
+  function ensureNoise(){
+    if(!ctx)return;
+    if(!noiseBuf){
+      const len=Math.floor(ctx.sampleRate*0.12);
+      noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+      const data=noiseBuf.getChannelData(0);
+      for(let i=0;i<len;i++){
+        data[i]=(Math.random()*2-1)*Math.exp(-i/(len*0.18));
+      }
+    }
+    if(!pinkBuf){
+      const len=Math.floor(ctx.sampleRate*0.18);
+      pinkBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+      const d=pinkBuf.getChannelData(0);
+      let b0=0,b1=0,b2=0;
+      for(let i=0;i<len;i++){
+        const w=Math.random()*2-1;
+        b0=0.997*b0+w*0.029;
+        b1=0.985*b1+w*0.032;
+        b2=0.950*b2+w*0.048;
+        d[i]=(b0+b1+b2+w*0.18)*0.6;
+      }
+    }
+  }
+
+  function pickVoice(){
+    if(typeof speechSynthesis==='undefined')return null;
+    const vs=speechSynthesis.getVoices()||[];
+    if(!vs.length)return null;
+    zhVoice=
+      vs.find(v=>/sichuan|chengdu|四川|成都/i.test(v.name+' '+v.lang))||
+      vs.find(v=>/^zh[-_]CN/i.test(v.lang))||
+      vs.find(v=>/^zh/i.test(v.lang))||null;
+    return zhVoice;
+  }
+  if(typeof speechSynthesis!=='undefined'){
+    pickVoice();
+    speechSynthesis.onvoiceschanged=pickVoice;
+  }
+
+  function tileSpeechName(id,mode){
+    if(id<9)return CN[id]+'万';
+    if(id<18){
+      const r=id-9+1;
+      if(r===1)return '幺鸡';
+      return CN[r-1]+'条';
+    }
+    if(id<27){
+      const r=id-18+1;
+      if(mode==='sc'&&r===1)return '大饼';
+      return CN[r-1]+'筒';
+    }
+    if(id<31)return HON[id-27]+'风';
+    if(id===31)return '红中';
+    if(id===32)return '发财';
+    return '白板';
+  }
+
+  // 骨牌共振瞬态（多段带通滤波模拟真实密胺/竹骨牌碰撞，消除电子蜂鸣感）
+  function boneTap(s,vol=1,freq=1){
+    if(!ctx)return;
+    ensureNoise();
+    const n=ctx.currentTime+s;
+    const src=ctx.createBufferSource();src.buffer=noiseBuf;
+    const bp1=ctx.createBiquadFilter();bp1.type='bandpass';bp1.frequency.setValueAtTime(1650*freq,n);bp1.Q.setValueAtTime(2.6,n);
+    const bp2=ctx.createBiquadFilter();bp2.type='bandpass';bp2.frequency.setValueAtTime(3100*freq,n);bp2.Q.setValueAtTime(3.2,n);
+    const g1=ctx.createGain();g1.gain.setValueAtTime(.42*vol,n);g1.gain.exponentialRampToValueAtTime(.0001,n+.036);
+    const g2=ctx.createGain();g2.gain.setValueAtTime(.22*vol,n);g2.gain.exponentialRampToValueAtTime(.0001,n+.022);
+    src.connect(bp1);bp1.connect(g1);g1.connect(ctx.destination);
+    src.connect(bp2);bp2.connect(g2);g2.connect(ctx.destination);
+    src.start(n);
+  }
+
+  // 呢绒台面/木桌低沉落牌声
+  function feltThud(s,vol=1){
+    if(!ctx)return;
+    ensureNoise();
+    const n=ctx.currentTime+s;
+    const src=ctx.createBufferSource();src.buffer=pinkBuf;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(340,n);lp.frequency.exponentialRampToValueAtTime(120,n+.09);
+    const g=ctx.createGain();g.gain.setValueAtTime(.001,n);g.gain.linearRampToValueAtTime(.48*vol,n+.008);g.gain.exponentialRampToValueAtTime(.0001,n+.11);
+    src.connect(lp);lp.connect(g);g.connect(ctx.destination);
+    src.start(n);
+  }
+
+  // 柔和木质摩擦声（选牌/摸牌）
+  function slideBrush(s,vol=1,pitch=1){
+    if(!ctx)return;
+    ensureNoise();
+    const n=ctx.currentTime+s;
+    const src=ctx.createBufferSource();src.buffer=pinkBuf;
+    const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(900*pitch,n);bp.Q.setValueAtTime(1.1,n);
+    const g=ctx.createGain();g.gain.setValueAtTime(.001,n);g.gain.linearRampToValueAtTime(.14*vol,n+.012);g.gain.exponentialRampToValueAtTime(.0001,n+.065);
+    src.connect(bp);bp.connect(g);g.connect(ctx.destination);
+    src.start(n);
+  }
+
+  // 温润木琴/古琴泛音（用于推荐/失误/胡牌反馈，无电子尖锐感）
+  function woodChime(f,s,d,vol){
+    if(!ctx)return;
+    const n=ctx.currentTime+s;
+    const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(f,n);
+    o2.type='triangle';o2.frequency.setValueAtTime(f*2,n);
+    const g2=ctx.createGain();g2.gain.setValueAtTime(.09,n);g2.gain.exponentialRampToValueAtTime(.0001,n+d*0.45);
+    g.gain.setValueAtTime(.0001,n);g.gain.linearRampToValueAtTime(vol,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+d);
+    o.connect(g);o2.connect(g2);g2.connect(g);g.connect(ctx.destination);
+    o.start(n);o2.start(n);o.stop(n+d+.03);o2.stop(n+d+.03);
+  }
+
+  function speak(text,seat=0){
+    if(!O.sound||O.voice==='off')return;
+    if(typeof speechSynthesis==='undefined')return;
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      const v=zhVoice||pickVoice();
+      if(v)u.voice=v;
+      u.lang='zh-CN';
+      const pitches=[1.02,1.18,0.88,1.08];
+      const rates=O.voice==='sc'?[1.08,1.14,1.02,1.12]:[1.02,1.06,0.98,1.05];
+      u.pitch=pitches[seat%4];
+      u.rate=rates[seat%4];
+      u.volume=0.95;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  return{
+    init(){try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume();ensureNoise();pickVoice();}catch(e){}},
+    speakTile(id,seat=0){
+      if(!O.sound||O.voice==='off')return;
+      speak(tileSpeechName(id,O.voice),seat);
+    },
+    speakAction(kind,seat=0){
+      if(!O.sound||O.voice==='off')return;
+      const sc={
+        peng:'碰！',
+        gang:'杠起走！',
+        angang:'暗杠！',
+        jiagang:'巴杠！',
+        zimo:'自摸！胡咯！',
+        gangkai:'杠上开花！胡咯！',
+        ron:'胡咯！'
+      };
+      const zh={
+        peng:'碰！',
+        gang:'杠！',
+        angang:'暗杠！',
+        jiagang:'加杠！',
+        zimo:'自摸胡牌！',
+        gangkai:'杠上开花！',
+        ron:'胡牌！'
+      };
+      const dict=O.voice==='sc'?sc:zh;
+      if(dict[kind])speak(dict[kind],seat);
+    },
+    play(k){
+      if(!O.sound)return;
+      SFX.init();
+      if(!ctx)return;
+      if(k==='select'){boneTap(0,.35,1.28);slideBrush(0,.5,1.2);}
+      else if(k==='draw'){slideBrush(0,.75,0.92);boneTap(.03,.25,0.95);}
+      else if(k==='discard'){feltThud(0,1.05);boneTap(0,.95,1.0);boneTap(.028,.3,1.18);}
+      else if(k==='claim'){feltThud(0,.85);boneTap(0,1.05,.96);boneTap(.075,.95,1.15);boneTap(.14,.7,1.28);}
+      else if(k==='ok'){woodChime(523,.01,.28,.11);woodChime(659,.09,.36,.12);}
+      else if(k==='bad'){woodChime(294,.01,.22,.10);woodChime(247,.11,.32,.11);}
+      else if(k==='win'){[523,659,784,1046].forEach((f,i)=>woodChime(f,i*.09,.48,.13));}
+    }
+  };
+})();
+function toast(m){const e=$('toast');e.textContent=m;e.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.opacity=0,2400);}
+function later(fn,ms){const t=setTimeout(fn,ms);timers.push(t);return t;}
+function clearTimers(){timers.forEach(clearTimeout);timers=[];}
+
+/* ===== 麻将牌 DOM（内置原版 SVG） ===== */
+function tileEl(id,o={}){
+  const{size='md',sel=false,hint='',click=false,title='',wild=false}=o;
+  const e=document.createElement('div');
+  e.className=`tile t-${size} ${click?'click':''} ${sel?'sel':''} ${hint}`+(wild?' wild':'');
+  if(title)e.title=title;
+  e.innerHTML=drawMahjongTile(id);
+  return e;
+}
+
+/* ===== 核心对局流程 ===== */
+function newGame(keepScores){
+  clearTimers();
+  const wall=[];
+  for(let t=0;t<N;t++)for(let k=0;k<4;k++)wall.push(t);
+  for(let i=wall.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [wall[i],wall[j]]=[wall[j],wall[i]];
+  }
+  const prev=G;
+  G={
+    wall,
+    hands:[[],[],[],[]],
+    melds:[[],[],[],[]],
+    rivers:[[],[],[],[]],
+    dealer:prev?prev.dealer:0,
+    round:prev?prev.round:1,
+    scores:keepScores&&prev?prev.scores:[0,0,0,0],
+    turn:0,phase:'',over:false,
+    wild:-1,indicator:-1,drawn:null,gangKai:false,claim:null,last:null
+  };
+  if(!keepScores&&prev){G.dealer=0;G.round=1;}
+  G.indicator=wall.pop();
+  G.wild=O.wild?nextTile(G.indicator):-1;
+  for(let p=0;p<4;p++)for(let k=0;k<13;k++)G.hands[p].push(wall.shift());
+  sel=-1;
+  SFX.play('select');
+  startTurn(G.dealer,false);
+}
+
+function startTurn(p,fromEnd){
+  if(!G||G.over)return;
+  if(G.wall.length<=14){return endDraw();}
+  const t=fromEnd?G.wall.pop():G.wall.shift();
+  G.hands[p].push(t);
+  G.turn=p;
+  G.phase='discard';
+  G.drawn=p===0?t:null;
+  G.gangKai=!!fromEnd;
+  G.claim=null;
+  if(p===0){sel=t;SFX.play('draw');}
+  if(isWinTiles(G.hands[p],G.melds[p].length,G.wild)){
+    if(p===0){render();return;}
+    render();
+    later(()=>win(p,true,-1,t),650);
+    return;
+  }
+  render();
+  if(p!==0)later(()=>aiAct(p),600);
+}
+
+function aiAct(p){
+  if(!G||G.over)return;
+  const h=G.hands[p];
+  const cnt=new Array(N).fill(0);
+  h.forEach(t=>{if(t!==G.wild)cnt[t]++;});
+  for(let t=0;t<N;t++)if(cnt[t]===4&&O.ai!=='low'){doAngang(p,t);return;}
+  for(const m of G.melds[p])if(m.type==='peng'&&h.includes(m.t)&&O.ai!=='low'){doJiagang(p,m.t);return;}
+  const ctx=ctxFor(p);
+  const{evals}=analyze(ctx);
+  let pick=evals[0];
+  if(O.ai==='low'&&Math.random()<.35){
+    const c=evals.filter(e=>e.id!==G.wild);
+    pick=c[Math.floor(Math.random()*c.length)]||pick;
+  }else if(O.ai==='high'){
+    const pool=new Array(N).fill(0);
+    G.rivers.forEach(r=>r.forEach(t=>pool[t]++));
+    const top=evals.filter(e=>e.shanten===pick.shanten&&e.total>=pick.total*.85);
+    top.sort((a,b)=>(O.ron?pool[b.id]-pool[a.id]:0)||b.total-a.total);
+    pick=top[0]||pick;
+  }
+  discard(p,pick.id);
+}
+
+function discard(p,t){
+  if(!G||G.over)return;
+  const h=G.hands[p];
+  const idx=h.indexOf(t);
+  if(idx>=0)h.splice(idx,1);
+  G.rivers[p].push(t);
+  G.last={p,t};
+  G.drawn=null;
+  G.phase='wait';
+  SFX.play('discard');
+  SFX.speakTile(t,p);
+
+  const opts={hu:false,peng:false,gang:false};
+  if(p!==0){
+    const c=G.hands[0].filter(x=>x===t).length;
+    if(O.ron&&isWinTiles(G.hands[0].concat(t),G.melds[0].length,G.wild))opts.hu=true;
+    if(t!==G.wild&&c>=2)opts.peng=true;
+    if(t!==G.wild&&c>=3)opts.gang=true;
+  }
+  if(opts.hu||opts.peng||opts.gang){
+    G.phase='claim';
+    G.claim={t,from:p,opts};
+    render();
+    return;
+  }
+  render();
+  later(()=>aiClaims(p,t),400);
+}
+
+function aiWantsPeng(q,t){
+  const m=G.melds[q].length,h=G.hands[q];
+  if(O.ai==='low')return Math.random()<.25;
+  const cur=shantenOf(h,m,G.wild);
+  const rest=h.slice();
+  rest.splice(rest.indexOf(t),1);
+  rest.splice(rest.indexOf(t),1);
+  const b=analyze({hand:rest,melds:m+1,wild:G.wild,visible:visibleFor(q)}).best;
+  return b.shanten<=cur&&Math.random()<.85;
+}
+
+function aiClaims(p,t){
+  if(!G||G.over)return;
+  if(O.ron){
+    for(let k=1;k<4;k++){
+      const q=(p+k)%4;
+      if(q!==0&&isWinTiles(G.hands[q].concat(t),G.melds[q].length,G.wild)){
+        win(q,false,p,t);
+        return;
+      }
+    }
+  }
+  for(let k=1;k<4;k++){
+    const q=(p+k)%4;
+    if(q===0||t===G.wild)continue;
+    const c=G.hands[q].filter(x=>x===t).length;
+    if(c>=3&&O.ai!=='low'){execGang(q,t,p);return;}
+    if(c>=2&&aiWantsPeng(q,t)){execPeng(q,t,p);return;}
+  }
+  startTurn((p+1)%4,false);
+}
+
+function takeFromRiver(from){G.rivers[from].pop();}
+function execPeng(q,t,from){
+  takeFromRiver(from);
+  for(let i=0;i<2;i++)G.hands[q].splice(G.hands[q].indexOf(t),1);
+  G.melds[q].push({type:'peng',t});
+  G.turn=q;G.phase='discard';G.drawn=null;G.claim=null;G.gangKai=false;
+  SFX.play('claim');SFX.speakAction('peng',q);toast(`${NAMES[q]} 碰 ${tl(t)}`);render();
+  if(q!==0)later(()=>aiAct(q),600);
+  else sel=bestOrFirst();
+}
+function pay(winner,from,amt,label){
+  if(from===-1){for(let q=0;q<4;q++)if(q!==winner){G.scores[q]-=amt;G.scores[winner]+=amt;}}
+  else{G.scores[from]-=amt;G.scores[winner]+=amt;}
+  toast(`${NAMES[winner]} ${label}`);
+}
+function execGang(q,t,from){
+  takeFromRiver(from);
+  for(let i=0;i<3;i++)G.hands[q].splice(G.hands[q].indexOf(t),1);
+  G.melds[q].push({type:'gang',t});
+  pay(q,from,3,`明杠 ${tl(t)}（${NAMES[from]}付 3）`);
+  SFX.play('claim');SFX.speakAction('gang',q);startTurn(q,true);
+}
+function doAngang(q,t){
+  for(let i=0;i<4;i++)G.hands[q].splice(G.hands[q].indexOf(t),1);
+  G.melds[q].push({type:'angang',t});
+  pay(q,-1,2,`暗杠（每家付 2）`);
+  SFX.play('claim');SFX.speakAction('angang',q);startTurn(q,true);
+}
+function doJiagang(q,t){
+  G.hands[q].splice(G.hands[q].indexOf(t),1);
+  const m=G.melds[q].find(x=>x.type==='peng'&&x.t===t);
+  m.type='gang';
+  pay(q,-1,1,`加杠 ${tl(t)}（每家付 1）`);
+  SFX.play('claim');SFX.speakAction('jiagang',q);startTurn(q,true);
+}
+function endDraw(){
+  G.over=true;G.phase='over';G.winner=-1;
+  showResult({title:'流局',lines:['牌墙剩余 14 张，本局流局，庄家连庄。'],fans:[],winner:-1});
+  render();
+}
+
+/* ===== 结算（完整番型翻倍叠加 + 捉5万/捉3万加3分） ===== */
+function win(p,self,from,winTile){
+  if(!G||G.over)return;
+  G.over=true;G.phase='over';G.winner=p;
+  const melds=G.melds[p];
+  const fullHand=self?G.hands[p].slice():G.hands[p].concat(winTile);
+  const m=melds.length;
+
+  const fans=[];
+  let mult=1;
+  let bonus=0;
+
+  if(G.gangKai){fans.push('杠开 ×2');mult*=2;}
+  if(winTile!==undefined&&isKanzhangWin(fullHand,m,G.wild,winTile)){fans.push('坎张 ×2');mult*=2;}
+  if(isQingYiSe(fullHand,melds,G.wild)){fans.push('清一色 ×2');mult*=2;}
+  if(isSevenPairsWin(fullHand,m,G.wild)){fans.push('七小对 ×2');mult*=2;}
+  if(isDuiDuiHu(fullHand,melds,G.wild)){fans.push('对对胡 ×2');mult*=2;}
+  if(isYiTiaoLong(fullHand,m,G.wild)){fans.push('一条龙 ×2');mult*=2;}
+  if(winTile===4){fans.push('捉5万 +3分');bonus+=3;}
+  if(winTile===2){fans.push('捉3万 +3分');bonus+=3;}
+
+  const dealer=G.dealer;
+  const lines=[];
+  if(self){
+    for(let q=0;q<4;q++){
+      if(q===p)continue;
+      let dm=(p===dealer||q===dealer)?2:1;
+      const a=2*mult*dm+bonus;
+      G.scores[q]-=a;G.scores[p]+=a;
+      lines.push(`${NAMES[q]} 付 ${a} 分（底2 × ${mult}${dm>1?' × 庄2':''}${bonus?` + 捉万${bonus}`:''}）`);
+    }
+  }else{
+    let dm=(p===dealer||from===dealer)?2:1;
+    const a=4*mult*dm+bonus;
+    G.scores[from]-=a;G.scores[p]+=a;
+    lines.push(`${NAMES[from]} 点炮独付 ${a} 分（底4 × ${mult}${dm>1?' × 庄2':''}${bonus?` + 捉万${bonus}`:''}）`);
+  }
+
+  const usedWild=fullHand.filter(t=>t===G.wild).length;
+  showResult({
+    title:`${NAMES[p]} ${self?(G.gangKai?'杠开自摸':'自摸'):'点炮胡'}！`,
+    lines,fans,winner:p,hand:fullHand.sort((a,b)=>a-b),melds,wildN:usedWild
+  });
+  SFX.play(p===0?'win':'bad');
+  SFX.speakAction(self?(G.gangKai?'gangkai':'zimo'):'ron',p);
+  render();
+}
+
+function showResult(r){
+  const box=$('modalBox');box.innerHTML='';
+  const h=document.createElement('h3');h.style.fontSize='19px';h.textContent=r.title;box.append(h);
+  if(r.fans&&r.fans.length){
+    const ft=document.createElement('div');ft.className='fan-tags';
+    r.fans.forEach(f=>{const s=document.createElement('span');s.className='fan-tag';s.textContent=f;ft.append(s);});
+    box.append(ft);
+  }
+  if(r.winner>=0){
+    const row=document.createElement('div');row.className='tiles';row.style.margin='10px 0';
+    r.melds.forEach(m=>{const g=document.createElement('div');g.className='meldg';const n=m.type==='peng'?3:4;for(let i=0;i<n;i++)g.append(tileEl(m.t,{size:'sm'}));row.append(g);});
+    r.hand.forEach(t=>row.append(tileEl(t,{size:'sm',wild:t===G.wild})));box.append(row);
+    if(r.wildN){const p=document.createElement('p');p.className='note';p.textContent=`本手含 ${r.wildN} 张混儿作百搭。`;box.append(p);}
+  }
+  r.lines.forEach(l=>{const p=document.createElement('p');p.className='note';p.style.fontSize='13px';p.textContent=l;box.append(p);});
+  const sc=document.createElement('p');sc.className='note';sc.style.margin='10px 0';sc.style.fontSize='13px';sc.textContent='累计得分：'+G.scores.map((s,i)=>`${NAMES[i]} ${s>0?'+':''}${s}`).join(' ｜ ');box.append(sc);
+  const b=document.createElement('button');b.className='btn gold';b.textContent='下一局';
+  b.onclick=()=>{$('modal').classList.add('hidden');nextHand(r.winner);};box.append(b);
+  $('modal').classList.remove('hidden');
+}
+function nextHand(winner){
+  if(winner>=0&&winner!==G.dealer)G.dealer=(G.dealer+1)%4;
+  G.round++;newGame(true);
+}
+
+/* ===== 人类操作 ===== */
+function analysisNow(){const c=curCtx();return c?{ctx:c,...analyze(c)}:null;}
+function bestOrFirst(){const a=analysisNow();return a?a.best.id:G.hands[0][0];}
+function humanDiscard(){
+  const a=analysisNow();
+  if(!a||sel<0||!a.ctx.hand.includes(sel))return;
+  const ev=a.evals.find(e=>e.id===sel),b=a.best;
+  const bad=ev.shanten>b.shanten||(ev.shanten===b.shanten&&ev.total<b.total*.8);
+  if(bad){
+    reviews.unshift({
+      id:Date.now(),
+      time:new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),
+      hand:a.ctx.hand.slice(),melds:a.ctx.melds,wild:a.ctx.wild,
+      visible:a.ctx.visible.slice(),chosen:sel,best:b.id,src:view
+    });
+    reviews=reviews.slice(0,30);saveRev();SFX.play('bad');
+    toast(`打出 ${ts(sel)}（推荐 ${ts(b.id)}，已记入错题本）`);
+  }else{
+    SFX.play('ok');
+    toast(`打出 ${ts(sel)}（${ev.id===b.id?'最佳':'接近最佳'}）`);
+    if(view==='drill')drillScore+=25;
+  }
+  if(view==='play'){discard(0,sel);return;}
+  if(view==='drill'){drillIdx=(drillIdx+1)%DRILLS.length;loadDrill();}
+  else render();
+}
+function humanWin(){if(G.turn===0&&G.phase==='discard'&&isWinTiles(G.hands[0],G.melds[0].length,G.wild))win(0,true,-1,G.drawn??G.hands[0][G.hands[0].length-1]);}
+function humanAngang(t){doAngang(0,t);}
+function humanJiagang(t){doJiagang(0,t);}
+function claim(kind){
+  const c=G.claim;if(!c)return;
+  const{t,from}=c;
+  if(kind==='hu'){win(0,false,from,t);}
+  else if(kind==='gang')execGang(0,t,from);
+  else if(kind==='peng')execPeng(0,t,from);
+  else{G.claim=null;G.phase='wait';render();later(()=>aiClaims(from,t),300);}
+}
+
+/* ===== 渲染 ===== */
+function saveRev(){localStorage.setItem('tj_reviews_v1',JSON.stringify(reviews));$('revBadge').textContent=reviews.length;}
+function meldGroup(m,size){
+  const g=document.createElement('div');g.className='meldg';
+  const n=m.type==='peng'?3:4;
+  for(let i=0;i<n;i++){
+    const e=tileEl(m.t,{size});
+    if(m.type==='angang'&&(i===0||i===3))e.classList.add('facedown');
+    g.append(e);
+  }
+  return g;
+}
+function render(){
+  saveRev();
+  const play=view==='play';
+  const isRev=view==='review';
+  $('workspace').classList.toggle('hidden',isRev);
+  $('reviewPanel').classList.toggle('hidden',!isRev);
+  $('tableSec').classList.toggle('hidden',!play);
+  const showHand=play||view==='drill'||view==='replay'||(view==='editor'&&study);
+  $('handSec').classList.toggle('hidden',!showHand);
+  $('anaSec').classList.toggle('hidden',!showHand);
+  $('drillBanner').classList.toggle('hidden',view!=='drill');
+  $('editorPanel').classList.toggle('hidden',view!=='editor');
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  if(G){$('wallCnt').textContent=Math.max(0,G.wall.length-14);$('roundNo').textContent=G.round;}
+  if(play&&G)renderTable();
+  if(showHand)renderHandAndAnalysis();
+  if(view==='editor')renderEditor();
+  if(isRev)renderReviews();
+  if(view==='drill'){
+    const d=DRILLS[drillIdx];
+    $('drillTag').textContent=`第 ${drillIdx+1}/${DRILLS.length} 关`;
+    $('drillTitle').textContent=d.t;$('drillDesc').textContent=d.d;$('drillScore').textContent=drillScore;
+  }
+}
+function renderTable(){
+  const st=$('status');
+  if(G.over)st.textContent='本局已结束';
+  else if(G.phase==='claim')st.textContent=`${NAMES[G.claim.from]} 打出 ${tl(G.claim.t)}，是否响应？`;
+  else if(G.turn===0&&G.phase==='discard')st.textContent=isWinTiles(G.hands[0],G.melds[0].length,G.wild)?'你已和牌，可自摸胡！':'轮到你出牌';
+  else st.textContent=`等待 ${NAMES[G.turn]} 行动…`;
+  const wb=$('wildBox');wb.innerHTML='';
+  if(G.wild>=0){wb.append('翻牌',tileEl(G.indicator,{size:'xs'}),'→ 混儿',tileEl(G.wild,{size:'xs',wild:true}));}else wb.textContent='混儿：关闭';
+  $('lastInfo').textContent=G.last?`最近：${NAMES[G.last.p]} 打 ${tl(G.last.t)}`:'等待首打';
+  const seats=$('seats');seats.innerHTML='';
+  [2,3,1,0].forEach(p=>{
+    const s=document.createElement('div');s.className='seat'+(G.turn===p&&!G.over?' turn':'');
+    const sc=G.scores[p];
+    const h=document.createElement('h4');h.innerHTML=`<b>${NAMES[p]}</b>${p===G.dealer?'<span class="badge">庄</span>':''}<span class="score ${sc<0?'neg':''}">${sc>0?'+':''}${sc}</span><span class="note">手牌 ${G.hands[p].length}</span>`;
+    s.append(h);
+    const tiles=document.createElement('div');tiles.className='tiles';
+    G.melds[p].forEach(m=>tiles.append(meldGroup(m,'xs')));
+    if(p!==0){for(let i=0;i<G.hands[p].length;i++){const b=document.createElement('div');b.className='back';tiles.append(b);}}
+    s.append(tiles);
+    const r=document.createElement('div');r.className='tiles';r.style.marginTop='7px';
+    G.rivers[p].forEach((t,i)=>{
+      const e=tileEl(t,{size:'xs',wild:t===G.wild});
+      if(G.last&&G.last.p===p&&i===G.rivers[p].length-1)e.style.outline='2px solid #fbbf24';
+      r.append(e);
+    });
+    s.append(r);seats.append(s);
+  });
+}
+
+function renderHandAndAnalysis(){
+  const handEl=$('myHand'),act=$('actions'),myMelds=$('myMelds');
+  handEl.innerHTML='';act.innerHTML='';myMelds.innerHTML='';
+  let hand,wild,m;
+  if(view==='play'){
+    hand=G.hands[0].slice();wild=G.wild;m=G.melds[0].length;
+    G.melds[0].forEach(x=>myMelds.append(meldGroup(x,'sm')));
+  }else{
+    hand=study.hand.slice();wild=study.wild;m=study.melds;
+  }
+  const a=analysisNow();
+  const sh=shantenOf(hand,m,wild);
+  const odd=hand.length%3===2;
+  let shTxt;
+  if(odd){const bs=a?a.best.shanten:sh;shTxt=sh===-1?'已和牌':`${Math.max(0,bs)} 进听${bs===0?'（听牌）':''}`;}
+  else shTxt=`${Math.max(0,sh)} 进听`;
+  $('shPill').textContent=shTxt;
+  $('meldPill').textContent=`已亮 ${m} 组`;
+
+  let drawn=null;
+  const rest=hand.slice();
+  if(view==='play'&&G.drawn!==null&&G.phase==='discard'&&G.turn===0){
+    drawn=G.drawn;
+    const di=rest.indexOf(drawn);
+    if(di>=0)rest.splice(di,1);
+  }
+
+  const mkTile=id=>{
+    const ev=a&&a.evals.find(e=>e.id===id);let hint='';
+    if(O.hint&&a&&ev){if(id===a.best.id)hint='best';else if(ev.shanten>a.best.shanten)hint='bad';}
+    const e=tileEl(id,{size:'md',sel:id===sel,hint,click:true,wild:id===wild,title:ev?`打后 ${Math.max(0,ev.shanten)} 进听 · ${ev.total} 枚`:''});
+    e.onclick=()=>{if(!a)return;sel=id;SFX.play('select');render();};
+    e.ondblclick=()=>{if(!a)return;sel=id;humanDiscard();};
+    return e;
+  };
+
+  // 按实际牌组渲染，每一组牌与其正下方标注条放在同一个垂直 flex 列容器中，宽度严格对齐
+  const groups=groupHand(rest,wild);
+  groups.forEach(g=>{
+    const col=document.createElement('div');col.className='tgroup';
+    const row=document.createElement('div');row.className='tgroup-tiles';
+    g.tiles.forEach(t=>row.append(mkTile(t)));
+    col.append(row);
+    const bar=document.createElement('div');bar.className='tgroup-bar';
+    bar.textContent=g.tag;
+    bar.style.borderColor=g.col;
+    bar.style.color=g.col;
+    col.append(bar);
+    handEl.append(col);
+  });
+
+  if(drawn!==null){
+    const col=document.createElement('div');col.className='tgroup drawn-wrap';
+    const row=document.createElement('div');row.className='tgroup-tiles';
+    row.append(mkTile(drawn));
+    col.append(row);
+    const bar=document.createElement('div');bar.className='tgroup-bar';
+    bar.textContent=drawn===wild?'混儿':'摸牌';
+    bar.style.borderColor='#fbbf24';
+    bar.style.color='#fbbf24';
+    col.append(bar);
+    handEl.append(col);
+  }
+
+  // 操作按钮
+  const btn=(txt,cls,fn)=>{const b=document.createElement('button');b.className='btn '+cls;b.textContent=txt;b.onclick=fn;act.append(b);};
+  if(view==='play'){
+    if(G.over)btn('下一局','gold',()=>{$('modal').classList.add('hidden');nextHand(G.winner);});
+    else if(G.phase==='claim'){
+      const o=G.claim.opts;
+      if(o.hu)btn('胡','gold',()=>claim('hu'));
+      if(o.gang)btn('杠','',()=>claim('gang'));
+      if(o.peng)btn('碰','',()=>claim('peng'));
+      btn('过','red',()=>claim('pass'));
+    }else if(G.turn===0&&G.phase==='discard'){
+      if(isWinTiles(G.hands[0],G.melds[0].length,G.wild))btn(G.gangKai?'杠开自摸胡':'自摸胡','gold',humanWin);
+      const cnt=new Array(N).fill(0);G.hands[0].forEach(t=>{if(t!==G.wild)cnt[t]++;});
+      for(let t=0;t<N;t++)if(cnt[t]===4)btn('暗杠 '+tl(t),'',()=>humanAngang(t));
+      G.melds[0].forEach(x=>{if(x.type==='peng'&&G.hands[0].includes(x.t))btn('加杠 '+tl(x.t),'',()=>humanJiagang(x.t));});
+      btn('定位最佳','',()=>{if(a){sel=a.best.id;SFX.play('select');render();}});
+      btn('打出此牌','gold',humanDiscard);
+    }
+  }else if(a){
+    btn('定位最佳','',()=>{sel=a.best.id;render();});
+    btn(view==='drill'?'打出并下一关':'检验此牌','gold',humanDiscard);
+  }
+
+  // 右侧紧凑分析面板
+  const box=$('inspTile');box.innerHTML='';
+  if(!a){
+    $('inspName').textContent='—';$('inspVerdict').className='verdict';$('inspVerdict').textContent='';
+    $('inspReason').textContent=view==='play'?'轮到你出牌时，这里会显示进听与进张分析。':'手牌张数需为 14、11、8 或 5 张。';
+    ['mSh','mTy','mCn','mDl'].forEach(i=>$(i).textContent='-');$('bestSum').textContent='-';$('useful').innerHTML='';$('cands').innerHTML='';return;
+  }
+  if(!a.ctx.hand.includes(sel))sel=a.best.id;
+  const ev=a.evals.find(e=>e.id===sel),b=a.best;
+  box.append(tileEl(ev.id,{size:'sm',wild:ev.id===a.ctx.wild}));
+  $('inspName').textContent=ts(ev.id)+(ev.id===a.ctx.wild?'(混)':'');
+  const d=ev.shanten-b.shanten,vb=$('inspVerdict');
+  let reason;
+  if(ev.id===b.id){vb.className='verdict v-ok';vb.textContent='推荐';reason=`${Math.max(0,ev.shanten)}进听，进张 ${ev.total} 枚（${ev.types}种），当前最优。`;}
+  else if(d>0){vb.className='verdict v-bad';vb.textContent=`退${d}步`;reason=`打后${Math.max(0,ev.shanten)}进听，比最佳 ${ts(b.id)} 慢 ${d} 步。`+(ev.id===a.ctx.wild?'混儿勿轻打。':'');}
+  else{vb.className='verdict v-mid';vb.textContent='次选';reason=`同${Math.max(0,ev.shanten)}进听，进张比 ${ts(b.id)} 少 ${b.total-ev.total} 枚。`;}
+  $('inspReason').textContent=reason;
+  $('bestSum').textContent=`${ts(b.id)}（${Math.max(0,b.shanten)}进·${b.total}枚）`;
+  $('mSh').textContent=`${Math.max(0,ev.shanten)}进`;
+  $('mTy').textContent=ev.types+'种';
+  $('mCn').textContent=ev.total+'枚';
+  $('mDl').textContent=ev.id===b.id?'最优':d>0?`+${d}退`:`-${b.total-ev.total}`;
+
+  const u=$('useful');u.innerHTML='';
+  if(!ev.useful.length)u.innerHTML='<span class="note">暂无直接降进听进张</span>';
+  ev.useful.forEach(x=>{const c=document.createElement('div');c.className='u';c.append(tileEl(x.id,{size:'xs',wild:x.id===a.ctx.wild}),`${x.left}`);u.append(c);});
+
+  const cl=$('cands');cl.innerHTML='';
+  a.evals.forEach((e,i)=>{
+    const r=document.createElement('button');r.className='cand'+(e.id===sel?' on':'');
+    r.innerHTML=`<span><b style="color:#fff">${ts(e.id)}</b>${i===0?' <span class="badge">最佳</span>':''}</span><span style="font-family:monospace"><span style="color:#fcd34d">${Math.max(0,e.shanten)}进</span>·${e.types}种·<b style="color:#7dd3fc">${e.total}枚</b></span>`;
+    r.onclick=()=>{sel=e.id;SFX.play('select');render();};
+    cl.append(r);
+  });
+}
+
+function renderEditor(){
+  const box=$('edSel');box.innerHTML='';
+  edHand.forEach((id,i)=>{const t=tileEl(id,{size:'sm',click:true,wild:id===edWild});t.onclick=()=>{edHand.splice(i,1);renderEditor();};box.append(t);});
+  const pal=$('edPal');pal.innerHTML='';
+  for(let id=0;id<N;id++){const t=tileEl(id,{size:'xs',click:true,wild:id===edWild});t.onclick=()=>{if(edHand.length>=14){toast('最多 14 张');return;}edHand.push(id);renderEditor();};pal.append(t);}
+}
+function renderReviews(){
+  const l=$('revList');l.innerHTML='';
+  if(!reviews.length){l.innerHTML='<p class="note" style="grid-column:1/-1;text-align:center;padding:24px">暂无记录。</p>';return;}
+  reviews.forEach(it=>{
+    const c=document.createElement('div');
+    c.innerHTML=`<div class="row" style="justify-content:space-between;font-size:12px;margin-bottom:6px"><span class="note">${it.time}</span><span><span style="color:#fda4af">误打 ${ts(it.chosen)}</span> · <b style="color:#6ee7b7">推荐 ${ts(it.best)}</b></span></div>`;
+    const tl2=document.createElement('div');tl2.className='tiles';it.hand.slice().sort((a,b)=>a-b).forEach(t=>tl2.append(tileEl(t,{size:'xs',wild:t===it.wild})));c.append(tl2);
+    const b=document.createElement('button');b.className='btn gold sm';b.style.marginTop='8px';b.textContent='重新演练';
+    b.onclick=()=>{study={hand:it.hand.slice(),melds:it.melds||0,wild:it.wild??-1,visible:it.visible||new Array(N).fill(0)};sel=it.chosen;view='replay';render();};
+    c.append(b);l.append(c);
+  });
+}
+function loadDrill(){const d=DRILLS[drillIdx];study={hand:d.hand.slice(),melds:0,wild:d.wild,visible:new Array(N).fill(0)};sel=-1;render();}
+function setView(v){
+  view=v;
+  if(v==='drill')loadDrill();
+  else if(v==='editor'){study=null;render();}
+  else if(v==='play'){study=null;if(!G)newGame(false);else{sel=G.drawn??sel;render();}}
+  else render();
+}
+
+/* ===== 事件绑定 ===== */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{SFX.init();setView(b.dataset.v);});
+$('optWild').onchange=e=>{O.wild=e.target.checked;toast('混儿设置将在下一局生效');};
+$('optRon').onchange=e=>{O.ron=e.target.checked;toast(e.target.checked?'已允许点炮胡（下一次出牌起生效）':'仅自摸 / 杠开可胡（天津原规则）');};
+$('optAi').onchange=e=>{O.ai=e.target.value;};
+$('optHint').onchange=e=>{O.hint=e.target.checked;render();};
+$('newBtn').onclick=()=>{clearTimers();if(view!=='play'){setView('play');}if(G)G.dealer=0;newGame(false);};
+$('optVoice').value=O.voice;
+$('optVoice').onchange=e=>{O.voice=e.target.value;localStorage.setItem('tj_voice',O.voice);SFX.init();toast(O.voice==='sc'?'已切换：川话报牌':O.voice==='zh'?'已切换：普通话报牌':'已切换：仅音效');};
+$('soundBtn').onclick=()=>{O.sound=!O.sound;localStorage.setItem('tj_sound',JSON.stringify(O.sound));$('soundBtn').textContent=O.sound?'🔊':'🔇';if(!O.sound&&typeof speechSynthesis!=='undefined')speechSynthesis.cancel();};
+$('prevDrill').onclick=()=>{drillIdx=(drillIdx+DRILLS.length-1)%DRILLS.length;loadDrill();};
+$('nextDrill').onclick=()=>{drillIdx=(drillIdx+1)%DRILLS.length;loadDrill();};
+$('edClear').onclick=()=>{edHand=[];renderEditor();};
+$('edRandom').onclick=()=>{const w=[];for(let t=0;t<N;t++)for(let k=0;k<4;k++)w.push(t);edHand=[];while(edHand.length<14)edHand.push(w.splice(Math.floor(Math.random()*w.length),1)[0]);renderEditor();};
+$('edApply').onclick=()=>{
+  if(![14,11,8,5].includes(edHand.length)){toast('张数需为 14 / 11 / 8 / 5');return;}
+  const cnt=new Array(N).fill(0);edHand.forEach(t=>cnt[t]++);if(cnt.some(c=>c>4)){toast('同一张牌最多 4 张');return;}
+  study={hand:edHand.slice(),melds:(14-edHand.length)/3,wild:edWild,visible:new Array(N).fill(0)};sel=-1;render();
+};
+(()=>{const s=$('edWild');s.innerHTML='<option value="-1">无</option>';for(let i=0;i<N;i++){const o=document.createElement('option');o.value=i;o.textContent=tl(i);s.append(o);}s.onchange=e=>{edWild=+e.target.value;renderEditor();};})();
+$('revClear').onclick=()=>{reviews=[];saveRev();renderReviews();};
+$('modal').onclick=e=>{if(e.target.id==='modal')e.target.classList.add('hidden');};
+function showHelp(){
+  const box=$('modalBox');box.innerHTML=`<h3 style="font-size:17px">天津麻将 · 推倒胡 规则与计分</h3>
+  <p class="note" style="font-size:13px;line-height:1.7">
+  1. <b>基本牌型</b>：136 张无花牌，不能吃，只能碰、杠。支持任意 4 组面子（顺子/刻子/中发白）+ 1 对将，或 <b>七小对</b>（14 张无副露，7 个对子，混儿可补对）。<br>
+  2. <b>中发白成牌与坎张</b>：中、发、白各一张可组成一副成牌（缺少时混儿可补齐），任意两张组成搭子。最后和牌为中/发/白且能凑成该成牌时，按<b>坎张 ×2</b>。<br>
+  3. <b>混儿</b>：开局翻出一张牌，其下一张为混儿（九接一，东南西北循环，中发白循环），胡牌时作百搭；混儿不可碰/杠。<br>
+  4. <b>基础分</b>：自摸每家付 <b>2 分</b>；点炮胡由点炮者独付 <b>4 分</b>（默认仅自摸/杠开可胡，可在顶部勾选“允许点炮胡”）。<br>
+  5. <b>翻倍番型（叠加 ×2）</b>：庄家参与（庄家胡或输给庄家）、杠开、坎张、<b>清一色</b>（全同花色数牌，混儿不破坏）、<b>七小对</b>、<b>对对胡</b>（全部面子为刻子/碰/杠）、<b>一条龙</b>（同花色 1-9 三副顺子，混儿可替）。<br>
+  6. <b>捉万额外加分</b>：最后和牌为 <b>捉 5 万</b> 加 <b>+3 分</b>，<b>捉 3 万</b> 加 <b>+3 分</b>。<br>
+  7. <b>杠分</b>：暗杠每家付 2，加杠每家付 1，明杠放杠者付 3。<br>
+  8. <b>桌面可见牌</b>：进张数与 AI 出牌均实时扣除四家弃牌河、副露（暗杠仅自己可见）及混儿指示牌。
+  </p>
+  <button class="btn gold" style="margin-top:10px" onclick="document.getElementById('modal').classList.add('hidden')">知道了</button>`;
+}
+$('helpBtn').onclick=()=>{showHelp();$('modal').classList.remove('hidden');};
+window.addEventListener('keydown',e=>{
+  if(view==='editor'||view==='review')return;const a=analysisNow();if(!a)return;
+  const sorted=[...new Set(a.ctx.hand)].sort((x,y)=>x-y);const i=sorted.indexOf(sel);
+  if(e.key==='ArrowRight'){sel=sorted[(i+1)%sorted.length];render();}
+  else if(e.key==='ArrowLeft'){sel=sorted[(i-1+sorted.length)%sorted.length];render();}
+  else if(e.key==='Enter')humanDiscard();
+  else if(e.key.toLowerCase()==='h'){sel=a.best.id;render();}
+});
+$('soundBtn').textContent=O.sound?'🔊':'🔇';
+saveRev();newGame(false);
+</script>
+</body>
+</html>
